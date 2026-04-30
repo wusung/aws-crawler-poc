@@ -1,0 +1,54 @@
+# --- Node / TypeScript ---
+node_modules/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+
+# Compiled JS from TS (keep source-of-truth in .ts)
+*.js
+*.d.ts
+!jest.config.js
+
+# --- AWS CDK ---
+cdk.out/
+.cdk.staging/
+cdk.context.json.bak
+
+# --- Python (Lambda / Fargate) ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Docker ---
+.docker/
+
+# --- Local env / secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Editors ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Tasks (per global CLAUDE.md workflow) ---
+tasks/
