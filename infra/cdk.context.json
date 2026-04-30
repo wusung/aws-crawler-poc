@@ -1,0 +1,22 @@
+{
+  "environmentName": "sandbox",
+  "projectName": "crawler",
+  "awsRegion": "ap-east-2",
+  "vpcCidr": "10.40.0.0/16",
+  "publicSubnetCidr": "10.40.1.0/24",
+  "privateSubnetCidr": "10.40.10.0/24",
+  "availabilityZone": "ap-east-2a",
+  "ec2InstanceType": "t4g.micro",
+  "ec2RootVolumeGiB": 8,
+  "ec2CallbackPort": 8080,
+  "lambdaRuntime": "python3.11",
+  "publicLambdaTimeoutSeconds": 30,
+  "publicLambdaMemoryMiB": 256,
+  "internalLambdaTimeoutSeconds": 30,
+  "internalLambdaMemoryMiB": 256,
+  "lambdaScheduleExpression": "rate(1 day)",
+  "ecsTaskCpu": 256,
+  "ecsTaskMemoryMiB": 512,
+  "crawlerTargetUrl": "https://www.cbc.gov.tw/tw/lp-645-1.html",
+  "logRetentionDays": 1
+}

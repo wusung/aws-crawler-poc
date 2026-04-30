@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+import { App, Tags } from "aws-cdk-lib";
+import { loadEnvConfig } from "../lib/config/env-config";
+import { Naming } from "../lib/config/naming";
+import { ConfigStack } from "../lib/stacks/config-stack";
+import { NetworkStack } from "../lib/stacks/network-stack";
+import { DataAppStack } from "../lib/stacks/data-app-stack";
+import { ComputeCrawlerStack } from "../lib/stacks/compute-crawler-stack";
+
+const app = new App();
+const config = loadEnvConfig(app.node);
+const naming = new Naming(config.projectName, config.environmentName);
+
+const env = {
+  account: process.env.CDK_DEFAULT_ACCOUNT,
+  region: config.awsRegion,
+};
+
+const stackName = (component: string): string => naming.resource(component);
+
+const configStack = new ConfigStack(app, stackName("config"), {
+  env,
+  config,
+  naming,
+  description: "SSM placeholders + crawler target URL",
+});
+
+const networkStack = new NetworkStack(app, stackName("network"), {
+  env,
+  config,
+  naming,
+  description: "VPC, subnets, IGW, S3 Gateway Endpoint, security groups",
+});
+
+const dataAppStack = new DataAppStack(app, stackName("data-app"), {
+  env,
+  config,
+  naming,
+  vpc: networkStack.vpc,
+  privateSubnet: networkStack.privateSubnet,
+  ec2Sg: networkStack.ec2Sg,
+  description: "EC2 callback server (private subnet) + S3 buckets",
+});
+dataAppStack.addDependency(networkStack);
+dataAppStack.addDependency(configStack);
+
+const computeCrawlerStack = new ComputeCrawlerStack(app, stackName("compute-crawler"), {
+  env,
+  config,
+  naming,
+  vpc: networkStack.vpc,
+  publicSubnet: networkStack.publicSubnet,
+  privateSubnet: networkStack.privateSubnet,
+  lambdaVpcSg: networkStack.lambdaVpcSg,
+  fargateSg: networkStack.fargateSg,
+  dataBucketName: dataAppStack.dataBucket.bucketName,
+  resultBucketName: dataAppStack.resultBucket.bucketName,
+  ec2PrivateIp: dataAppStack.ec2Instance.instancePrivateIp,
+  description: "Public/Internal Lambda + Fargate crawler chain",
+});
+computeCrawlerStack.addDependency(dataAppStack);
+computeCrawlerStack.addDependency(networkStack);
+
+Tags.of(app).add("Project", config.projectName);
+Tags.of(app).add("Environment", config.environmentName);
+Tags.of(app).add("ManagedBy", "cdk");
