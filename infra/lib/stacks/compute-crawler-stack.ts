@@ -19,7 +19,7 @@ import {
 } from "aws-cdk-lib/aws-ecs";
 import { Rule, Schedule } from "aws-cdk-lib/aws-events";
 import { LambdaFunction } from "aws-cdk-lib/aws-events-targets";
-import { Code, Function as LambdaFunctionCtor, Runtime } from "aws-cdk-lib/aws-lambda";
+import { CfnFunction, Code, Function as LambdaFunctionCtor, Runtime } from "aws-cdk-lib/aws-lambda";
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { Bucket, EventType, IBucket } from "aws-cdk-lib/aws-s3";
 import { LambdaDestination } from "aws-cdk-lib/aws-s3-notifications";
@@ -37,7 +37,7 @@ export interface ComputeCrawlerStackProps extends StackProps {
   fargateSg: SecurityGroup;
   dataBucketName: string;
   resultBucketName: string;
-  ec2PrivateIp: string;
+  ec2Ipv6: string;
 }
 
 export class ComputeCrawlerStack extends Stack {
@@ -54,7 +54,7 @@ export class ComputeCrawlerStack extends Stack {
       fargateSg,
       dataBucketName,
       resultBucketName,
-      ec2PrivateIp,
+      ec2Ipv6,
     } = props;
 
     const dataBucket: IBucket = Bucket.fromBucketName(this, "DataBucketRef", dataBucketName);
@@ -106,7 +106,7 @@ export class ComputeCrawlerStack extends Stack {
       timeout: Duration.seconds(config.internalLambdaTimeoutSeconds),
       memorySize: config.internalLambdaMemoryMiB,
       environment: {
-        EC2_PRIVATE_IP: ec2PrivateIp,
+        EC2_IPV6: ec2Ipv6,
         EC2_CALLBACK_PORT: String(config.ec2CallbackPort),
       },
       vpc,
@@ -115,6 +115,14 @@ export class ComputeCrawlerStack extends Stack {
       logGroup: internalLambdaLog,
       allowPublicSubnet: false,
     });
+
+    // Enable IPv6 on Lambda ENI (no L2 prop; escape hatch on CfnFunction.VpcConfig)
+    const cfnInternalLambda = internalLambda.node.defaultChild as CfnFunction;
+    cfnInternalLambda.addPropertyOverride(
+      "VpcConfig.Ipv6AllowedForDualStack",
+      true
+    );
+
     resultBucket.grantRead(internalLambda);
 
     resultBucket.addEventNotification(

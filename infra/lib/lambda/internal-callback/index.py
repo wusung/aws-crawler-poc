@@ -3,7 +3,7 @@ import urllib.request
 
 import boto3
 
-EC2_HOST = os.environ["EC2_PRIVATE_IP"]
+EC2_IPV6 = os.environ["EC2_IPV6"]
 EC2_PORT = os.environ.get("EC2_CALLBACK_PORT", "8080")
 
 
@@ -19,7 +19,7 @@ def lambda_handler(event, context):
         obj = s3.get_object(Bucket=bucket, Key=key)
         body = obj["Body"].read()
 
-        url = f"http://{EC2_HOST}:{EC2_PORT}/result"
+        url = f"http://[{EC2_IPV6}]:{EC2_PORT}/result"
         req = urllib.request.Request(
             url,
             data=body,

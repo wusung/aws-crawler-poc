@@ -11,6 +11,9 @@ export interface EnvConfig {
   ec2InstanceType: string;
   ec2RootVolumeGiB: number;
   ec2CallbackPort: number;
+  bastionInstanceType: string;
+  bastionRootVolumeGiB: number;
+  cloudflareTunnelHostname: string;
   lambdaRuntime: string;
   publicLambdaTimeoutSeconds: number;
   publicLambdaMemoryMiB: number;
@@ -34,6 +37,9 @@ const REQUIRED_KEYS: (keyof EnvConfig)[] = [
   "ec2InstanceType",
   "ec2RootVolumeGiB",
   "ec2CallbackPort",
+  "bastionInstanceType",
+  "bastionRootVolumeGiB",
+  "cloudflareTunnelHostname",
   "lambdaRuntime",
   "publicLambdaTimeoutSeconds",
   "publicLambdaMemoryMiB",

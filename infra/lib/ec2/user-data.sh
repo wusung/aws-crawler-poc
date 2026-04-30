@@ -5,11 +5,20 @@ mkdir -p /opt /tmp/internal-callback
 
 cat > /opt/callback-server.py <<'PYEOF'
 from http.server import BaseHTTPRequestHandler, HTTPServer
-import os, json
+import os, json, socket
 from datetime import datetime
 
 LOG_DIR = "/tmp/internal-callback"
 os.makedirs(LOG_DIR, exist_ok=True)
+
+
+class DualStackHTTPServer(HTTPServer):
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
@@ -35,8 +44,9 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         print(fmt % args)
 
+
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    DualStackHTTPServer(("::", 8080), Handler).serve_forever()
 PYEOF
 
 cat > /etc/systemd/system/callback.service <<'UNITEOF'

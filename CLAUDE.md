@@ -53,14 +53,15 @@ cdk destroy --all      # 完整 cycle < 30 分鐘
 
 這些約束是有意的設計決策，不是疏漏。動手改 CDK 前若想偏離，先改 docs 並說明理由：
 
-- **EC2 必須在 private subnet**：`associatePublicIpAddress: false`、無 EIP、無 Public IP、不開 SSH。是這個 POC 真正要驗證的事。
+- **EC2 必須在 private subnet**：`associatePublicIpAddress: false`、無 EIP、無 Public IP、不從外網開 SSH。是這個 POC 真正要驗證的事。
 - **Public Lambda 不掛 VPC**：直接走 AWS managed network 出公網爬 cbc.gov.tw，避開 NAT 成本。
 - **Internal Lambda 必須掛 private subnet + `lambda-vpc-sg`**：呼叫 EC2 私有 IP 必須在 VPC 內。
 - **Fargate 放 public subnet + `assignPublicIp=ENABLED`**：沙盒省 NAT；UAT/Prod 才搬回 private。
-- **不建 NAT Gateway**（省 $1.49/day）、**不建 Interface VPC Endpoint**（省 $2.02/day，因此放棄 SSM Session Manager）。
+- **不建 NAT Gateway**（省 $1.49/day）、**不建 Interface VPC Endpoint**（省 $2.02/day）。SSM Session Manager 仍然不用，改用 **EC2 Instance Connect Endpoint（EICE）** 作為唯一管理通道：免 hourly fee、不需 NAT、不需 Interface Endpoint，連線走 AWS API control plane → EICE ENI → EC2 私有 IP，全程不經公網。
+- **EICE 必須由 CDK 擁有**：每個 VPC 與每個 subnet 各只能有 1 個 EICE（AWS 硬性限制、不可調升），手動先建會讓 CDK 部署失敗。`cdk deploy` 前先確認該 VPC 內**無**手動殘留的 EICE。
 - **建 S3 Gateway Endpoint**（免費）：給 private subnet 的 Internal Lambda 讀 S3。
 - **EC2 user data 用 Python stdlib `BaseHTTPRequestHandler:8080`** 取代 Tomcat / ROOT.war；不要裝 yum 套件，AL2023 ARM 內建 Python 3。
-- **SG 規則**：`ec2-sg` inbound 8080 only from `lambda-vpc-sg`、outbound none；`lambda-vpc-sg` outbound 8080 + 443；`fargate-sg` outbound 443。
+- **SG 規則**：`ec2-sg` inbound 8080 only from `lambda-vpc-sg`、inbound 22 only from `eice-sg`、outbound none；`lambda-vpc-sg` outbound 8080 + 443；`fargate-sg` outbound 443；`eice-sg` outbound 22 → `ec2-sg`。
 - **S3 bucket**：`autoDeleteObjects: true`、`removalPolicy: DESTROY`、SSE-S3、Block Public Access。
 - **CloudWatch Logs retention 1 天**、`removalPolicy: DESTROY`。
 - **不裝 MySQL / Tomcat / EBS data volume / snapshot policy**；`docs/...參數規格.md` 的「不需要的參數」清單列出全部省略項。
@@ -74,3 +75,4 @@ cdk destroy --all      # 完整 cycle < 30 分鐘
 
 1. `aws ec2 describe-instances` 顯示 EC2 的 `PublicIpAddress: null`（驗證在內網）
 2. `/aws/lambda/crawler-sandbox-internal-lambda` 出現 `EC2 callback 200: {"saved": "/tmp/internal-callback/...", "size": ...}`（驗證內網 callback 鏈跑通）
+3. `aws ec2 describe-instance-connect-endpoints` 顯示 EICE `State: create-complete`、附在 private subnet；`aws ec2-instance-connect ssh --instance-id <i-...>` 可登入（驗證唯一管理通道）
