@@ -9,7 +9,7 @@
   "ec2InstanceType": "t4g.micro",
   "ec2RootVolumeGiB": 8,
   "ec2CallbackPort": 8080,
-  "bastionInstanceType": "t4g.nano",
+  "bastionInstanceType": "t4g.micro",
   "bastionRootVolumeGiB": 8,
   "cloudflareTunnelHostname": "sino-crawler.jetsion.com",
   "lambdaRuntime": "python3.11",
