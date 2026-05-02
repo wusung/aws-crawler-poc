@@ -123,6 +123,8 @@ export class DataAppStack extends Stack {
 
     // AWS::EC2::Instance has no Ipv6Address return attribute; use AwsCustomResource
     // to read it back via DescribeInstances after launch.
+    const ipv6Path =
+      "Reservations.0.Instances.0.NetworkInterfaces.0.Ipv6Addresses.0.Ipv6Address";
     const ipv6Lookup = new AwsCustomResource(this, "Ec2Ipv6Lookup", {
       onCreate: {
         service: "EC2",
@@ -131,6 +133,7 @@ export class DataAppStack extends Stack {
         physicalResourceId: PhysicalResourceId.of(
           `${this.ec2Instance.instanceId}-ipv6`
         ),
+        outputPaths: [ipv6Path],
       },
       onUpdate: {
         service: "EC2",
@@ -139,6 +142,7 @@ export class DataAppStack extends Stack {
         physicalResourceId: PhysicalResourceId.of(
           `${this.ec2Instance.instanceId}-ipv6`
         ),
+        outputPaths: [ipv6Path],
       },
       policy: AwsCustomResourcePolicy.fromSdkCalls({
         resources: AwsCustomResourcePolicy.ANY_RESOURCE,
@@ -146,9 +150,7 @@ export class DataAppStack extends Stack {
     });
     ipv6Lookup.node.addDependency(this.ec2Instance);
 
-    this.ec2Ipv6 = ipv6Lookup.getResponseField(
-      "Reservations.0.Instances.0.NetworkInterfaces.0.Ipv6Addresses.0.Ipv6Address"
-    );
+    this.ec2Ipv6 = ipv6Lookup.getResponseField(ipv6Path);
 
     new StringParameter(this, "DataBucketParam", {
       parameterName: naming.ssmPath("s3", "data-bucket"),

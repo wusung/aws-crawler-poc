@@ -146,6 +146,8 @@ export class BastionStack extends Stack {
     cfnInstance.ipv6AddressCount = 1;
 
     // AWS::EC2::Instance has no Ipv6Address return attribute; query via SDK
+    const ipv6Path =
+      "Reservations.0.Instances.0.NetworkInterfaces.0.Ipv6Addresses.0.Ipv6Address";
     const ipv6Lookup = new AwsCustomResource(this, "BastionIpv6Lookup", {
       onCreate: {
         service: "EC2",
@@ -154,6 +156,7 @@ export class BastionStack extends Stack {
         physicalResourceId: PhysicalResourceId.of(
           `${this.instance.instanceId}-ipv6`
         ),
+        outputPaths: [ipv6Path],
       },
       onUpdate: {
         service: "EC2",
@@ -162,6 +165,7 @@ export class BastionStack extends Stack {
         physicalResourceId: PhysicalResourceId.of(
           `${this.instance.instanceId}-ipv6`
         ),
+        outputPaths: [ipv6Path],
       },
       policy: AwsCustomResourcePolicy.fromSdkCalls({
         resources: AwsCustomResourcePolicy.ANY_RESOURCE,
@@ -169,9 +173,7 @@ export class BastionStack extends Stack {
     });
     ipv6Lookup.node.addDependency(this.instance);
 
-    const bastionIpv6 = ipv6Lookup.getResponseField(
-      "Reservations.0.Instances.0.NetworkInterfaces.0.Ipv6Addresses.0.Ipv6Address"
-    );
+    const bastionIpv6 = ipv6Lookup.getResponseField(ipv6Path);
 
     Tags.of(this).add("StackComponent", "bastion");
 
