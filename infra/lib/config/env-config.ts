@@ -6,8 +6,10 @@ export interface EnvConfig {
   awsRegion: string;
   vpcCidr: string;
   publicSubnetCidr: string;
+  publicSubnetBCidr: string;
   privateSubnetCidr: string;
   availabilityZone: string;
+  availabilityZoneB: string;
   ec2InstanceType: string;
   ec2RootVolumeGiB: number;
   ec2CallbackPort: number;
@@ -25,6 +27,8 @@ export interface EnvConfig {
   crawlerTargetUrl: string;
   webTriggerPort: number;
   webTriggerLogGroupName: string;
+  albListenerPort: number;
+  albAllowedCidrs: string[];
   logRetentionDays: number;
 }
 
@@ -34,8 +38,10 @@ const REQUIRED_KEYS: (keyof EnvConfig)[] = [
   "awsRegion",
   "vpcCidr",
   "publicSubnetCidr",
+  "publicSubnetBCidr",
   "privateSubnetCidr",
   "availabilityZone",
+  "availabilityZoneB",
   "ec2InstanceType",
   "ec2RootVolumeGiB",
   "ec2CallbackPort",
@@ -53,6 +59,8 @@ const REQUIRED_KEYS: (keyof EnvConfig)[] = [
   "crawlerTargetUrl",
   "webTriggerPort",
   "webTriggerLogGroupName",
+  "albListenerPort",
+  "albAllowedCidrs",
   "logRetentionDays",
 ];
 

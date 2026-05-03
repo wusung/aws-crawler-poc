@@ -6,6 +6,7 @@ import { ConfigStack } from "../lib/stacks/config-stack";
 import { NetworkStack } from "../lib/stacks/network-stack";
 import { DataAppStack } from "../lib/stacks/data-app-stack";
 import { ComputeCrawlerStack } from "../lib/stacks/compute-crawler-stack";
+import { AlbStack } from "../lib/stacks/alb-stack";
 
 const app = new App();
 const config = loadEnvConfig(app.node);
@@ -62,6 +63,18 @@ const computeCrawlerStack = new ComputeCrawlerStack(app, stackName("compute-craw
 });
 computeCrawlerStack.addDependency(dataAppStack);
 computeCrawlerStack.addDependency(networkStack);
+
+const albStack = new AlbStack(app, stackName("alb"), {
+  env,
+  config,
+  naming,
+  vpc: networkStack.vpc,
+  publicSubnets: [networkStack.publicSubnet, networkStack.publicSubnetB],
+  albSg: networkStack.albSg,
+  description: "Public ALB to EC2 web-trigger (HTTP listener, instance target via SSM)",
+});
+albStack.addDependency(networkStack);
+albStack.addDependency(dataAppStack);
 
 Tags.of(app).add("Project", config.projectName);
 Tags.of(app).add("Environment", config.environmentName);

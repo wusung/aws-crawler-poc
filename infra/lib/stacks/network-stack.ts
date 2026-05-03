@@ -31,17 +31,20 @@ export interface NetworkStackProps extends StackProps {
 export class NetworkStack extends Stack {
   readonly vpc: IVpc;
   readonly publicSubnet: Subnet;
+  readonly publicSubnetB: Subnet;
   readonly privateSubnet: Subnet;
   readonly ec2Sg: SecurityGroup;
   readonly eiceSg: SecurityGroup;
   readonly lambdaVpcSg: SecurityGroup;
   readonly fargateSg: SecurityGroup;
+  readonly albSg: SecurityGroup;
 
   constructor(scope: Construct, id: string, props: NetworkStackProps) {
     super(scope, id, props);
 
     const { config, naming } = props;
     const az = config.availabilityZone;
+    const azB = config.availabilityZoneB;
 
     // VPC IPv4 + AWS-allocated IPv6 /56 (dual-stack)
     const cfnVpc = new CfnVPC(this, "Vpc", {
@@ -115,6 +118,20 @@ export class NetworkStack extends Stack {
       routeTableId: publicRouteTable.ref,
     });
 
+    // Public subnet B (IPv4-only, ALB second-AZ requirement)
+    const cfnPublicSubnetB = new CfnSubnet(this, "PublicSubnetB", {
+      vpcId: cfnVpc.ref,
+      cidrBlock: config.publicSubnetBCidr,
+      availabilityZone: azB,
+      mapPublicIpOnLaunch: false,
+      tags: [{ key: "Name", value: naming.resource("public-subnet-b") }],
+    });
+
+    new CfnSubnetRouteTableAssociation(this, "PublicSubnetBRtAssoc", {
+      subnetId: cfnPublicSubnetB.ref,
+      routeTableId: publicRouteTable.ref,
+    });
+
     // Private subnet (dual-stack)
     const cfnPrivateSubnet = new CfnSubnet(this, "PrivateSubnet", {
       vpcId: cfnVpc.ref,
@@ -142,6 +159,9 @@ export class NetworkStack extends Stack {
       egressOnlyInternetGatewayId: eoigw.ref,
     });
 
+    // fromVpcAttributes 要求每類 subnet 數 == AZ 數的倍數；private subnet 只有一個 AZ，
+    // 所以這裡只列主 AZ（az）。publicSubnetB（azB）由 AlbStack 透過明確 subnets array 注入，
+    // ALB construct 從 Subnet 物件本身拿 AZ 資訊，不走 vpc.selectSubnets。
     this.vpc = Vpc.fromVpcAttributes(this, "VpcRef", {
       vpcId: cfnVpc.ref,
       vpcCidrBlock: config.vpcCidr,
@@ -155,6 +175,11 @@ export class NetworkStack extends Stack {
     this.publicSubnet = Subnet.fromSubnetAttributes(this, "PublicSubnetRef", {
       subnetId: cfnPublicSubnet.ref,
       availabilityZone: az,
+      routeTableId: publicRouteTable.ref,
+    }) as Subnet;
+    this.publicSubnetB = Subnet.fromSubnetAttributes(this, "PublicSubnetBRef", {
+      subnetId: cfnPublicSubnetB.ref,
+      availabilityZone: azB,
       routeTableId: publicRouteTable.ref,
     }) as Subnet;
     this.privateSubnet = Subnet.fromSubnetAttributes(this, "PrivateSubnetRef", {
@@ -201,6 +226,26 @@ export class NetworkStack extends Stack {
       allowAllOutbound: false,
     });
 
+    this.albSg = new SecurityGroup(this, "AlbSg", {
+      vpc: this.vpc,
+      securityGroupName: naming.resource("alb-sg"),
+      description: "Public ALB SG (inbound listener port from albAllowedCidrs, outbound web-trigger to EC2)",
+      allowAllOutbound: false,
+    });
+
+    for (const cidr of config.albAllowedCidrs) {
+      this.albSg.addIngressRule(
+        Peer.ipv4(cidr),
+        Port.tcp(config.albListenerPort),
+        `ALB listener from ${cidr}`
+      );
+    }
+    this.albSg.addEgressRule(
+      this.ec2Sg,
+      Port.tcp(config.webTriggerPort),
+      "ALB to EC2 web-trigger"
+    );
+
     // ec2-sg inbound (SG ref → IPv4 + IPv6 traffic to that SG covered)
     this.ec2Sg.addIngressRule(
       this.lambdaVpcSg,
@@ -208,9 +253,33 @@ export class NetworkStack extends Stack {
       "Internal Lambda callback POST (dual-stack via SG ref)"
     );
     this.ec2Sg.addIngressRule(
+      this.albSg,
+      Port.tcp(config.webTriggerPort),
+      "ALB to EC2 web-trigger"
+    );
+    this.ec2Sg.addIngressRule(
       this.eiceSg,
       Port.tcp(22),
       "SSH from EC2 Instance Connect Endpoint (IPv4)"
+    );
+
+    // ec2-sg outbound: web-trigger needs DNS + AWS API endpoints (ECS RunTask, CloudWatch Logs)
+    // and AL2023 dnf needs S3 dualstack mirror. No NAT, so IPv4 effectively only reaches S3 via
+    // Gateway Endpoint; IPv6 reaches AWS dualstack endpoints via EOIGW.
+    this.ec2Sg.addEgressRule(
+      Peer.ipv4(config.vpcCidr),
+      Port.udp(53),
+      "DNS to AmazonProvidedDNS (.2 resolver)"
+    );
+    this.ec2Sg.addEgressRule(
+      Peer.anyIpv4(),
+      Port.tcp(443),
+      "AWS service endpoints HTTPS IPv4 (effective: S3 via Gateway Endpoint, no NAT)"
+    );
+    this.ec2Sg.addEgressRule(
+      Peer.anyIpv6(),
+      Port.tcp(443),
+      "AWS service endpoints HTTPS IPv6 via EOIGW"
     );
 
     // eice-sg outbound to ec2-sg port 22 (IPv4)
@@ -259,6 +328,7 @@ export class NetworkStack extends Stack {
     });
     new CfnOutput(this, "PrivateSubnetIdOutput", { value: cfnPrivateSubnet.ref });
     new CfnOutput(this, "PublicSubnetIdOutput", { value: cfnPublicSubnet.ref });
+    new CfnOutput(this, "PublicSubnetBIdOutput", { value: cfnPublicSubnetB.ref });
     new CfnOutput(this, "EoigwIdOutput", { value: eoigw.ref });
     new CfnOutput(this, "EiceEndpointIdOutput", { value: eiceEndpoint.attrId });
     new CfnOutput(this, "EiceSecurityGroupIdOutput", {

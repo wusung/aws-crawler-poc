@@ -4,8 +4,10 @@
   "awsRegion": "ap-east-2",
   "vpcCidr": "10.40.0.0/16",
   "publicSubnetCidr": "10.40.1.0/24",
+  "publicSubnetBCidr": "10.40.2.0/24",
   "privateSubnetCidr": "10.40.10.0/24",
   "availabilityZone": "ap-east-2a",
+  "availabilityZoneB": "ap-east-2b",
   "ec2InstanceType": "t4g.micro",
   "ec2RootVolumeGiB": 8,
   "ec2CallbackPort": 8080,
@@ -23,5 +25,7 @@
   "crawlerTargetUrl": "https://www.cbc.gov.tw/tw/lp-645-1.html",
   "webTriggerPort": 8090,
   "webTriggerLogGroupName": "/app/crawler-sandbox-web",
+  "albListenerPort": 80,
+  "albAllowedCidrs": ["0.0.0.0/0"],
   "logRetentionDays": 1
 }
