@@ -7,7 +7,7 @@ import {
   StackProps,
   Tags,
 } from "aws-cdk-lib";
-import { SecurityGroup, Subnet, IVpc } from "aws-cdk-lib/aws-ec2";
+import { SecurityGroup, Subnet, IVpc, SubnetType } from "aws-cdk-lib/aws-ec2";
 import { DockerImageAsset, Platform } from "aws-cdk-lib/aws-ecr-assets";
 import {
   Cluster,
@@ -17,8 +17,8 @@ import {
   LogDrivers,
   OperatingSystemFamily,
 } from "aws-cdk-lib/aws-ecs";
-import { Rule, Schedule } from "aws-cdk-lib/aws-events";
-import { LambdaFunction } from "aws-cdk-lib/aws-events-targets";
+import { EventField, Rule, Schedule } from "aws-cdk-lib/aws-events";
+import { EcsTask } from "aws-cdk-lib/aws-events-targets";
 import { CfnFunction, Code, Function as LambdaFunctionCtor, Runtime } from "aws-cdk-lib/aws-lambda";
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { Bucket, EventType, IBucket } from "aws-cdk-lib/aws-s3";
@@ -84,13 +84,6 @@ export class ComputeCrawlerStack extends Stack {
     });
     dataBucket.grantPut(publicLambda);
     resultBucket.grantPut(publicLambda);
-
-    new Rule(this, "DailyTriggerRule", {
-      ruleName: naming.resource("daily-trigger"),
-      schedule: Schedule.expression(config.lambdaScheduleExpression),
-      targets: [new LambdaFunction(publicLambda)],
-      description: "Daily Public Lambda crawler trigger",
-    });
 
     const internalLambdaName = naming.resource("internal-lambda");
     const internalLambdaLog = new LogGroup(this, "InternalLambdaLog", {
@@ -163,11 +156,44 @@ export class ComputeCrawlerStack extends Stack {
       environment: {
         S3_FILE_BUCKET: dataBucket.bucketName,
         TARGET_URL: config.crawlerTargetUrl,
+        JOB_TYPE: config.crawlerJobType,
+        TRIGGER_TYPE: "schedule",
+        JOB_ID: "scheduled-run",
+        JOB_TIMEOUT_SECONDS: String(config.crawlerJobTimeoutSeconds),
+        REQUESTED_BY: "system-scheduler",
       },
       logging: LogDrivers.awsLogs({
         streamPrefix: "fargate",
         logGroup: fargateLog,
       }),
+    });
+
+    new Rule(this, "DailyTriggerRule", {
+      ruleName: naming.resource("daily-trigger"),
+      schedule: Schedule.expression(config.ecsScheduleExpression),
+      targets: [
+        new EcsTask({
+          cluster,
+          taskDefinition: taskDef,
+          subnetSelection: { subnetType: SubnetType.PUBLIC },
+          securityGroups: [fargateSg],
+          assignPublicIp: true,
+          containerOverrides: [
+            {
+              containerName: "crawler",
+              environment: [
+                { name: "JOB_TYPE", value: config.crawlerJobType },
+                { name: "TRIGGER_TYPE", value: "schedule" },
+                { name: "JOB_ID", value: EventField.time },
+                { name: "TARGET_URL", value: config.crawlerTargetUrl },
+                { name: "JOB_TIMEOUT_SECONDS", value: String(config.crawlerJobTimeoutSeconds) },
+                { name: "REQUESTED_BY", value: "system-scheduler" },
+              ],
+            },
+          ],
+        }),
+      ],
+      description: "Daily ECS crawler trigger",
     });
 
     Tags.of(this).add("StackComponent", "compute-crawler");
