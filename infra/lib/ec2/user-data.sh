@@ -1,5 +1,5 @@
 #!/bin/bash
-# user-data version: v3 (dualstack ECS endpoint + run-task net-config JSON fix)
+# user-data version: v4 (cwagent dualstack logs endpoint via EOIGW)
 set -e
 
 dnf install -y amazon-cloudwatch-agent awscli
@@ -283,6 +283,7 @@ ENVEOF
 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWEOF'
 {
   "logs": {
+    "endpoint_override": "https://logs.__AWS_REGION__.api.aws",
     "logs_collected": {
       "files": {
         "collect_list": [
