@@ -30,7 +30,7 @@
 | Lambda layer | PDF 貳、六 | 不建 | - | - | stdlib + 內建 boto3 |
 | Container image store | PDF 貳、十二 | **CDK bootstrap asset repository**（非本 stack 自建） | bootstrap | - | DockerImageAsset 推到 `cdk-hnb659fds-container-assets-<account>-<region>`；`cdk destroy` 不會刪 image |
 | Container crawler runtime | PDF 貳、十四 | ECS Fargate task | ComputeCrawlerStack | **public（auto-assign Public IPv4 + IPv6）** | **真實爬 cbc.gov.tw，IPv4 出網（cbc.gov.tw IPv4-only）** |
-| 觀測性 | PDF 捌 | CloudWatch log groups | DataAppStack / ComputeCrawlerStack | - | 1 天 retention |
+| 觀測性 | PDF 捌 | CloudWatch log groups | DataAppStack / ComputeCrawlerStack | - | 30 天 retention |
 | 共用設定（靜態 placeholder） | 自有設計 | SSM Parameter Store × 7 | ConfigStack | - | placeholder + 公開常數，crawler URL 真值 |
 | 共用設定（資源 token 回填） | 自有設計 | SSM Parameter Store × 3 | DataAppStack | - | bucket name × 2、ec2 IPv6；不在 ConfigStack |
 | ALB | PDF 壹、二、十一 | 不建 | - | - | UAT/Prod 才引入；POC 不模擬對外 ingress |

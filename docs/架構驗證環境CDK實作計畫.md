@@ -151,7 +151,7 @@
   - 不建 FargateService、不建 EventBridge 排程；輸出 cluster name / task def family / public subnet id / fargate-sg id 四項，**執行靠人工 `aws ecs run-task`**（subnet=public、`assignPublicIp=ENABLED` 由命令帶入）
   - env `S3_FILE_BUCKET`、`TARGET_URL` 由 CDK 直接注入（不從 SSM 讀）
   - task IAM role：S3 PutObject 限定 crawler bucket
-- [ ] CloudWatch log groups：retention 1 天、`removalPolicy: DESTROY`
+- [ ] CloudWatch log groups：retention 30 天、`removalPolicy: DESTROY`
 - [ ] `cdk synth ComputeCrawlerStack`
 - [ ] commit：`feat(sandbox): compute-crawler with internal callback chain`
 

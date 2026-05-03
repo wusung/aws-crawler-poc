@@ -66,7 +66,7 @@ cdk destroy --all      # 完整 cycle < 30 分鐘
 - **EC2 outbound 必要**：web-trigger 要呼叫 ECS RunTask / 取 AL2023 套件（`amazon-cloudwatch-agent`） / push CloudWatch Logs，全靠 IPv6 → EOIGW（dnf 走 S3 dualstack endpoint 也走 IPv6）。原本「outbound none」純 callback receiver 設計已不適用；若回到 schedule-only 才能恢復 outbound none。
 - **SG `GroupDescription` immutable**：改 description 文字會觸發 SG replace，固定 `securityGroupName` 同 VPC 撞名失敗。要改必須 `cdk destroy --all` 重建環境。
 - **S3 bucket**：`autoDeleteObjects: true`、`removalPolicy: DESTROY`、SSE-S3、Block Public Access。
-- **CloudWatch Logs retention 1 天**、`removalPolicy: DESTROY`。
+- **CloudWatch Logs retention 30 天**、`removalPolicy: DESTROY`。
 - **不裝 MySQL / Tomcat / EBS data volume / snapshot policy**；`docs/...參數規格.md` 的「不需要的參數」清單列出全部省略項。
 - **Naming convention**：`<project>-<environment>-<component>`（例 `crawler-sandbox-public-lambda`）。
 - **Tag**：`Project=crawler`、`Environment=sandbox`、`ManagedBy=cdk`，全資源套用。

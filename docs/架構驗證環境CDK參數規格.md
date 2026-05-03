@@ -34,7 +34,7 @@
 | ecsTaskCpu | number | `256` | ComputeCrawlerStack |
 | ecsTaskMemoryMiB | number | `512` | ComputeCrawlerStack |
 | crawlerTargetUrl | string | `https://www.cbc.gov.tw/tw/lp-645-1.html` | Lambda env / Fargate env / SSM `crawler/target-url` |
-| logRetentionDays | number | `1` | Lambda + ECS log group |
+| logRetentionDays | number | `30` | Lambda + ECS log group |
 
 不在 context 的相關設定（在程式碼中直接綁定）：
 

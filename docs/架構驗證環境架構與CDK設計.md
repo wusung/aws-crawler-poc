@@ -218,7 +218,7 @@ aws ecs run-task \
   - 0.25 vCPU / 0.5 GB
   - 環境變數由 CDK 直接注入：`S3_FILE_BUCKET`、`TARGET_URL`（**不從 SSM 讀**）
   - **執行方式：手動 `aws ecs run-task`**（沒 FargateService、沒 EventBridge 排程）。stack 輸出 `FargateClusterName` / `FargateTaskDefinitionFamily` / `FargateRunSubnetId`（public subnet）/ `FargateRunSecurityGroupId`（fargate-sg）四項，由人工組成 network configuration 後執行。`assignPublicIp=ENABLED` 由 run-task 命令帶入，不在 task definition 中。
-- CloudWatch log groups，retention 1 天，`removalPolicy: DESTROY`
+- CloudWatch log groups，retention 30 天，`removalPolicy: DESTROY`
 
 ### ConfigStack
 靜態 placeholder + 公開常數，共 7 個 SSM 參數。bucket name、EC2 IPv6 address 需要實際資源 token，**改由 DataAppStack 寫入**，避免 placeholder 流到下游。
