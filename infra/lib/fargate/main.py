@@ -24,7 +24,8 @@ def main():
     job_type = os.environ["JOB_TYPE"]
     trigger_type = os.environ["TRIGGER_TYPE"]
     target_url = os.environ["TARGET_URL"]
-    bucket = os.environ["S3_FILE_BUCKET"]
+    data_bucket = os.environ["S3_FILE_BUCKET"]
+    result_bucket = os.environ["S3_RESULT_BUCKET"]
     timeout_seconds = int(os.environ.get("JOB_TIMEOUT_SECONDS", "600"))
     started_dt = datetime.now(timezone.utc)
     started_at = started_dt.isoformat()
@@ -54,7 +55,7 @@ def main():
         result_key = f"{prefix}/result.json"
 
         boto3.client("s3").put_object(
-            Bucket=bucket,
+            Bucket=data_bucket,
             Key=raw_key,
             Body=body,
             ContentType="text/html",
@@ -72,7 +73,7 @@ def main():
             "rawKey": raw_key,
         }
         boto3.client("s3").put_object(
-            Bucket=bucket,
+            Bucket=result_bucket,
             Key=result_key,
             Body=json.dumps(result_payload).encode(),
             ContentType="application/json",

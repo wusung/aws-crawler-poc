@@ -157,12 +157,14 @@ export class ComputeCrawlerStack extends Stack {
       },
     });
     dataBucket.grantPut(taskDef.taskRole);
+    resultBucket.grantPut(taskDef.taskRole);
     taskDef.addContainer("CrawlerContainer", {
       containerName: "crawler",
       image: ContainerImage.fromDockerImageAsset(fargateImage),
       essential: true,
       environment: {
         S3_FILE_BUCKET: dataBucket.bucketName,
+        S3_RESULT_BUCKET: resultBucket.bucketName,
         TARGET_URL: config.crawlerTargetUrl,
         JOB_TYPE: config.crawlerJobType,
         TRIGGER_TYPE: "schedule",
