@@ -155,6 +155,7 @@ export class DataAppStack extends Stack {
       securityGroup: ec2Sg,
       role: ec2Role,
       userData,
+      userDataCausesReplacement: true,
       blockDevices: [
         {
           deviceName: "/dev/xvda",

@@ -23,6 +23,7 @@ import { CfnFunction, Code, Function as LambdaFunctionCtor, Runtime } from "aws-
 import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { Bucket, EventType, IBucket } from "aws-cdk-lib/aws-s3";
 import { LambdaDestination } from "aws-cdk-lib/aws-s3-notifications";
+import { StringParameter } from "aws-cdk-lib/aws-ssm";
 import { Construct } from "constructs";
 import { EnvConfig } from "../config/env-config";
 import { Naming } from "../config/naming";
@@ -37,7 +38,6 @@ export interface ComputeCrawlerStackProps extends StackProps {
   fargateSg: SecurityGroup;
   dataBucketName: string;
   resultBucketName: string;
-  ec2Ipv6: string;
 }
 
 export class ComputeCrawlerStack extends Stack {
@@ -54,8 +54,16 @@ export class ComputeCrawlerStack extends Stack {
       fargateSg,
       dataBucketName,
       resultBucketName,
-      ec2Ipv6,
     } = props;
+
+    // Decoupled from data-app stack: read EC2 IPv6 GUA via SSM dynamic reference
+    // (data-app writes naming.ssmPath("ec2", "ipv6")). Avoids cross-stack export
+    // that blocks EC2 instance replacement when consumer stack still imports the
+    // old physical id via Fn::ImportValue.
+    const ec2Ipv6 = StringParameter.valueForStringParameter(
+      this,
+      naming.ssmPath("ec2", "ipv6")
+    );
 
     const dataBucket: IBucket = Bucket.fromBucketName(this, "DataBucketRef", dataBucketName);
     const resultBucket: IBucket = Bucket.fromBucketName(this, "ResultBucketRef", resultBucketName);

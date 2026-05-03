@@ -57,7 +57,6 @@ const computeCrawlerStack = new ComputeCrawlerStack(app, stackName("compute-craw
   fargateSg: networkStack.fargateSg,
   dataBucketName: dataAppStack.dataBucket.bucketName,
   resultBucketName: dataAppStack.resultBucket.bucketName,
-  ec2Ipv6: dataAppStack.ec2Ipv6,
   description:
     "Public/Internal Lambda (VPC dual-stack IPv6 callback) + Fargate crawler chain",
 });
