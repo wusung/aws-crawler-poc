@@ -1,4 +1,5 @@
 #!/bin/bash
+# user-data version: v3 (dualstack ECS endpoint + run-task net-config JSON fix)
 set -e
 
 dnf install -y amazon-cloudwatch-agent awscli
@@ -160,15 +161,14 @@ def run_task(job_id, requested_by, target_url):
     task_definition = lookup_task_definition()
     subnet_id = lookup_public_subnet()
     security_group_id = lookup_fargate_sg()
-    network_configuration = (
-        "awsvpcConfiguration="
-        + json.dumps(
-            {
+    network_configuration = json.dumps(
+        {
+            "awsvpcConfiguration": {
                 "subnets": [subnet_id],
                 "securityGroups": [security_group_id],
                 "assignPublicIp": "ENABLED",
             }
-        )
+        }
     )
     overrides = build_overrides(job_id, requested_by, target_url)
 
@@ -277,6 +277,7 @@ FARGATE_SG_NAME=__FARGATE_SG_NAME__
 TARGET_URL=__TARGET_URL__
 JOB_TYPE=__JOB_TYPE__
 JOB_TIMEOUT_SECONDS=__JOB_TIMEOUT_SECONDS__
+AWS_USE_DUALSTACK_ENDPOINT=true
 ENVEOF
 
 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWEOF'
