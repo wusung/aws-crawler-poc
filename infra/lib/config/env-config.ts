@@ -11,18 +11,20 @@ export interface EnvConfig {
   ec2InstanceType: string;
   ec2RootVolumeGiB: number;
   ec2CallbackPort: number;
-  bastionInstanceType: string;
-  bastionRootVolumeGiB: number;
-  cloudflareTunnelHostname: string;
   lambdaRuntime: string;
   publicLambdaTimeoutSeconds: number;
   publicLambdaMemoryMiB: number;
   internalLambdaTimeoutSeconds: number;
   internalLambdaMemoryMiB: number;
   lambdaScheduleExpression: string;
+  ecsScheduleExpression: string;
   ecsTaskCpu: number;
   ecsTaskMemoryMiB: number;
+  crawlerJobType: string;
+  crawlerJobTimeoutSeconds: number;
   crawlerTargetUrl: string;
+  webTriggerPort: number;
+  webTriggerLogGroupName: string;
   logRetentionDays: number;
 }
 
@@ -37,18 +39,20 @@ const REQUIRED_KEYS: (keyof EnvConfig)[] = [
   "ec2InstanceType",
   "ec2RootVolumeGiB",
   "ec2CallbackPort",
-  "bastionInstanceType",
-  "bastionRootVolumeGiB",
-  "cloudflareTunnelHostname",
   "lambdaRuntime",
   "publicLambdaTimeoutSeconds",
   "publicLambdaMemoryMiB",
   "internalLambdaTimeoutSeconds",
   "internalLambdaMemoryMiB",
   "lambdaScheduleExpression",
+  "ecsScheduleExpression",
   "ecsTaskCpu",
   "ecsTaskMemoryMiB",
+  "crawlerJobType",
+  "crawlerJobTimeoutSeconds",
   "crawlerTargetUrl",
+  "webTriggerPort",
+  "webTriggerLogGroupName",
   "logRetentionDays",
 ];
 

@@ -6,7 +6,6 @@ import { ConfigStack } from "../lib/stacks/config-stack";
 import { NetworkStack } from "../lib/stacks/network-stack";
 import { DataAppStack } from "../lib/stacks/data-app-stack";
 import { ComputeCrawlerStack } from "../lib/stacks/compute-crawler-stack";
-import { BastionStack } from "../lib/stacks/bastion-stack";
 
 const app = new App();
 const config = loadEnvConfig(app.node);
@@ -31,7 +30,7 @@ const networkStack = new NetworkStack(app, stackName("network"), {
   config,
   naming,
   description:
-    "Dual-stack VPC, subnets, IGW, EOIGW, S3 Gateway Endpoint, SGs (incl. bastion-sg), EICE",
+    "Dual-stack VPC, subnets, IGW, EOIGW, S3 Gateway Endpoint, SGs, EICE",
 });
 
 const dataAppStack = new DataAppStack(app, stackName("data-app"), {
@@ -64,19 +63,6 @@ const computeCrawlerStack = new ComputeCrawlerStack(app, stackName("compute-craw
 });
 computeCrawlerStack.addDependency(dataAppStack);
 computeCrawlerStack.addDependency(networkStack);
-
-const bastionStack = new BastionStack(app, stackName("bastion"), {
-  env,
-  config,
-  naming,
-  vpc: networkStack.vpc,
-  publicSubnet: networkStack.publicSubnet,
-  bastionSg: networkStack.bastionSg,
-  description:
-    "Bastion EC2 (public subnet, IPv6-only) running cloudflared → Cloudflare Tunnel",
-});
-bastionStack.addDependency(networkStack);
-bastionStack.addDependency(dataAppStack);
 
 Tags.of(app).add("Project", config.projectName);
 Tags.of(app).add("Environment", config.environmentName);

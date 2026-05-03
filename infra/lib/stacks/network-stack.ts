@@ -36,7 +36,6 @@ export class NetworkStack extends Stack {
   readonly eiceSg: SecurityGroup;
   readonly lambdaVpcSg: SecurityGroup;
   readonly fargateSg: SecurityGroup;
-  readonly bastionSg: SecurityGroup;
 
   constructor(scope: Construct, id: string, props: NetworkStackProps) {
     super(scope, id, props);
@@ -175,7 +174,7 @@ export class NetworkStack extends Stack {
       vpc: this.vpc,
       securityGroupName: naming.resource("ec2-sg"),
       description:
-        "Target EC2 callback server SG (inbound 8080 from lambda + bastion only, no outbound)",
+        "Target EC2 callback server SG (inbound 8080 from lambda only, no outbound)",
       allowAllOutbound: false,
     });
 
@@ -202,24 +201,11 @@ export class NetworkStack extends Stack {
       allowAllOutbound: false,
     });
 
-    this.bastionSg = new SecurityGroup(this, "BastionSg", {
-      vpc: this.vpc,
-      securityGroupName: naming.resource("bastion-sg"),
-      description:
-        "Bastion (cloudflared) SG (inbound none; outbound IPv6 443 to Cloudflare + 8080 to EC2 + 53 DNS)",
-      allowAllOutbound: false,
-    });
-
     // ec2-sg inbound (SG ref → IPv4 + IPv6 traffic to that SG covered)
     this.ec2Sg.addIngressRule(
       this.lambdaVpcSg,
       Port.tcp(config.ec2CallbackPort),
       "Internal Lambda callback POST (dual-stack via SG ref)"
-    );
-    this.ec2Sg.addIngressRule(
-      this.bastionSg,
-      Port.tcp(config.ec2CallbackPort),
-      "Bastion (cloudflared) callback POST (IPv6 via SG ref)"
     );
     this.ec2Sg.addIngressRule(
       this.eiceSg,
@@ -258,28 +244,6 @@ export class NetworkStack extends Stack {
       "Crawl cbc.gov.tw + S3 over HTTPS (IPv4)"
     );
 
-    // bastion-sg outbound (IPv6-only)
-    this.bastionSg.addEgressRule(
-      Peer.anyIpv6(),
-      Port.tcp(443),
-      "Cloudflare edge tunnel (IPv6 only)"
-    );
-    this.bastionSg.addEgressRule(
-      this.ec2Sg,
-      Port.tcp(config.ec2CallbackPort),
-      "Forward to target EC2 callback server (IPv6 via SG ref)"
-    );
-    this.bastionSg.addEgressRule(
-      Peer.anyIpv6(),
-      Port.tcp(53),
-      "DNS resolver TCP (IPv6)"
-    );
-    this.bastionSg.addEgressRule(
-      Peer.anyIpv6(),
-      Port.udp(53),
-      "DNS resolver UDP (IPv6)"
-    );
-
     const eiceEndpoint = new CfnInstanceConnectEndpoint(this, "Ec2InstanceConnectEndpoint", {
       preserveClientIp: false,
       securityGroupIds: [this.eiceSg.securityGroupId],
@@ -299,9 +263,6 @@ export class NetworkStack extends Stack {
     new CfnOutput(this, "EiceEndpointIdOutput", { value: eiceEndpoint.attrId });
     new CfnOutput(this, "EiceSecurityGroupIdOutput", {
       value: this.eiceSg.securityGroupId,
-    });
-    new CfnOutput(this, "BastionSecurityGroupIdOutput", {
-      value: this.bastionSg.securityGroupId,
     });
   }
 }

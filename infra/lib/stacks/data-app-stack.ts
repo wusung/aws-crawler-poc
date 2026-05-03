@@ -20,6 +20,7 @@ import {
   Role,
   ServicePrincipal,
 } from "aws-cdk-lib/aws-iam";
+import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { Bucket, BucketEncryption, BlockPublicAccess } from "aws-cdk-lib/aws-s3";
 import { StringParameter } from "aws-cdk-lib/aws-ssm";
 import {
@@ -68,6 +69,12 @@ export class DataAppStack extends Stack {
       enforceSSL: true,
     });
 
+    const webLogGroup = new LogGroup(this, "Ec2WebLogGroup", {
+      logGroupName: config.webTriggerLogGroupName,
+      retention: retentionFromDays(config.logRetentionDays),
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
     const ec2Role = new Role(this, "Ec2InstanceRole", {
       roleName: naming.resource("ec2-role"),
       assumedBy: new ServicePrincipal("ec2.amazonaws.com"),
@@ -87,11 +94,55 @@ export class DataAppStack extends Stack {
         resources: [`arn:aws:logs:${this.region}:${this.account}:log-group:*`],
       })
     );
+    ec2Role.addToPolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: [
+          "ecs:RunTask",
+          "ecs:ListTaskDefinitions",
+          "ecs:DescribeTaskDefinition",
+        ],
+        resources: ["*"],
+      })
+    );
+    ec2Role.addToPolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: [
+          "ec2:DescribeSubnets",
+          "ec2:DescribeSecurityGroups",
+        ],
+        resources: ["*"],
+      })
+    );
+    ec2Role.addToPolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ["iam:PassRole"],
+        resources: ["*"],
+        conditions: {
+          StringEquals: {
+            "iam:PassedToService": "ecs-tasks.amazonaws.com",
+          },
+        },
+      })
+    );
 
-    const userDataScript = fs.readFileSync(
+    const userDataTemplate = fs.readFileSync(
       path.join(__dirname, "..", "ec2", "user-data.sh"),
       "utf-8"
     );
+    const userDataScript = userDataTemplate
+      .replace(/__AWS_REGION__/g, config.awsRegion)
+      .replace(/__WEB_TRIGGER_PORT__/g, String(config.webTriggerPort))
+      .replace(/__WEB_TRIGGER_LOG_GROUP__/g, webLogGroup.logGroupName)
+      .replace(/__CLUSTER_NAME__/g, naming.resource("cluster"))
+      .replace(/__TASK_FAMILY__/g, naming.resource("fargate-task"))
+      .replace(/__PUBLIC_SUBNET_NAME__/g, naming.resource("public-subnet"))
+      .replace(/__FARGATE_SG_NAME__/g, naming.resource("fargate-sg"))
+      .replace(/__TARGET_URL__/g, config.crawlerTargetUrl)
+      .replace(/__JOB_TYPE__/g, config.crawlerJobType)
+      .replace(/__JOB_TIMEOUT_SECONDS__/g, String(config.crawlerJobTimeoutSeconds));
     const userData = UserData.custom(userDataScript);
 
     this.ec2Instance = new Instance(this, "CallbackInstance", {
@@ -165,7 +216,7 @@ export class DataAppStack extends Stack {
     new StringParameter(this, "Ec2Ipv6Param", {
       parameterName: naming.ssmPath("ec2", "ipv6"),
       stringValue: this.ec2Ipv6,
-      description: "Sandbox target EC2 IPv6 GUA (Internal Lambda + bastion callback target)",
+      description: "Sandbox target EC2 IPv6 GUA (Internal Lambda callback target)",
     });
     new StringParameter(this, "Ec2InstanceIdParam", {
       parameterName: naming.ssmPath("ec2", "instance-id"),
@@ -180,4 +231,22 @@ export class DataAppStack extends Stack {
     new CfnOutput(this, "Ec2Ipv6", { value: this.ec2Ipv6 });
     new CfnOutput(this, "Ec2InstanceId", { value: this.ec2Instance.instanceId });
   }
+}
+
+function retentionFromDays(days: number): RetentionDays {
+  const map: Record<number, RetentionDays> = {
+    1: RetentionDays.ONE_DAY,
+    3: RetentionDays.THREE_DAYS,
+    5: RetentionDays.FIVE_DAYS,
+    7: RetentionDays.ONE_WEEK,
+    14: RetentionDays.TWO_WEEKS,
+    30: RetentionDays.ONE_MONTH,
+    60: RetentionDays.TWO_MONTHS,
+    90: RetentionDays.THREE_MONTHS,
+  };
+  const r = map[days];
+  if (!r) {
+    throw new Error(`Unsupported logRetentionDays: ${days}`);
+  }
+  return r;
 }
