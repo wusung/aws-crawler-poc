@@ -1,5 +1,6 @@
 import os
 import urllib.request
+from urllib.parse import unquote_plus
 
 import boto3
 
@@ -13,7 +14,7 @@ def lambda_handler(event, context):
 
     for record in event.get("Records", []):
         bucket = record["s3"]["bucket"]["name"]
-        key = record["s3"]["object"]["key"]
+        key = unquote_plus(record["s3"]["object"]["key"])
         print(f"reading s3://{bucket}/{key}")
 
         obj = s3.get_object(Bucket=bucket, Key=key)
