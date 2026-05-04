@@ -222,7 +222,7 @@ export class NetworkStack extends Stack {
     this.fargateSg = new SecurityGroup(this, "FargateSg", {
       vpc: this.vpc,
       securityGroupName: naming.resource("fargate-sg"),
-      description: "Fargate crawler SG (outbound 443 to cbc.gov.tw + S3, IPv4-only)",
+      description: "Fargate crawler SG (outbound 443 to internet + S3, dual-stack)",
       allowAllOutbound: false,
     });
 
@@ -306,11 +306,16 @@ export class NetworkStack extends Stack {
       "S3 Gateway Endpoint HTTPS (IPv6)"
     );
 
-    // fargate-sg outbound (IPv4-only; cbc.gov.tw is IPv4-only)
+    // fargate-sg outbound (dual-stack HTTPS for public crawl and AWS endpoints)
     this.fargateSg.addEgressRule(
       Peer.anyIpv4(),
       Port.tcp(443),
-      "Crawl cbc.gov.tw + S3 over HTTPS (IPv4)"
+      "Crawl target + S3 over HTTPS (IPv4)"
+    );
+    this.fargateSg.addEgressRule(
+      Peer.anyIpv6(),
+      Port.tcp(443),
+      "Crawl target + S3 over HTTPS (IPv6)"
     );
 
     const eiceEndpoint = new CfnInstanceConnectEndpoint(this, "Ec2InstanceConnectEndpoint", {
